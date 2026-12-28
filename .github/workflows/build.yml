@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip source
+        run: |
+          sudo apt-get update && sudo apt-get install -y unzip
+          unzip -oq *.zip
+          PUBSPEC=$(find . -maxdepth 4 -name "pubspec.yaml" | head -n 1)
+          DIR=$(dirname "$PUBSPEC")
+          if [ "$DIR" != "." ]; then
+            shopt -s dotglob
+            mv "$DIR"/* . 2>/dev/null || true
+            rm -rf "$DIR"
+          fi
+          rm -f *.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Setup and build
+        run: |
+          yes | flutter doctor --android-licenses || true
+          flutter config --no-analytics
+          bash tool/setup.sh
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pardaz-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
